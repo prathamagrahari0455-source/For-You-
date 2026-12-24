@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Something special for you</title>
+<meta name="claude:search" content="A romantic digital gift. Open it to watch a 3D bouquet of red and pink roses bloom, turn it by dragging, and read a love note among floating petals and hearts.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Parisienne&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 30%,#8a2448 0,#4a0e2a 40%,#1c0413 100%);color:#fbe9e4;font-family:'Cormorant Garamond',Georgia,serif;text-align:center}
+canvas{position:fixed;inset:0;touch-action:none;cursor:grab}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:24px;z-index:3;background:radial-gradient(circle,#4a0e2a55,#1c0413e6);transition:opacity 1.4s,visibility 1.4s}
+h1{font:400 clamp(2.4rem,9vw,4.6rem)/1.3 'Parisienne',cursive;margin:0;max-width:12em;color:#ffe3c2;text-shadow:0 0 30px #ff7a9a88}
+button{font:italic 500 1.35rem 'Cormorant Garamond',Georgia,serif;color:#3a0820;background:linear-gradient(120deg,#ffe7b8,#f4a9b8);border:0;border-radius:40px;padding:14px 34px;cursor:pointer;box-shadow:0 0 34px #ffb3a066;transition:transform .3s,box-shadow .3s}
+button:hover{transform:scale(1.05);box-shadow:0 0 54px #ffb3a0aa}
+button:focus-visible{outline:2px solid #fff;outline-offset:4px}
+#note{position:fixed;left:0;right:0;bottom:0;padding:40px 22px calc(14px + env(safe-area-inset-bottom,0px));z-index:2;pointer-events:none;background:linear-gradient(transparent,#1c0413dd 30%);opacity:0;transform:translateY(24px);transition:2s}
+#note p{max-width:34em;margin:0 auto;font-size:clamp(1.05rem,2.4vw,1.35rem);line-height:1.5}
+#note small{display:block;margin-top:8px;font-size:.95rem;color:#f4b8a8;font-style:italic}
+.open #intro{opacity:0;visibility:hidden}
+.open #note{opacity:1;transform:none;transition-delay:3s}
+.h{position:fixed;bottom:-30px;z-index:2;pointer-events:none;animation:up linear forwards;color:#ff8fab;text-shadow:0 0 12px #ff5c8a}
+@keyframes up{10%{opacity:.9}to{transform:translate(var(--x),-100vh) rotate(20deg);opacity:0}}
+</style>
+</head>
+<body>
+<div id="intro"><h1>I have something special for you...</h1><button id="go">Open Your Gift ❤️</button></div>
+<div id="note"><p>I’m so grateful to have you in my life. Thank you for being you, for every smile and every little moment with you. I love you so much. 🌹❤️</p><small>Drag to turn the bouquet. Pinch to come closer. Tap for hearts.</small></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),R=Math.random,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function heart(x){const e=document.createElement('span');e.className='h';e.textContent='♥';e.style.cssText=`left:${x??R()*innerWidth}px;font-size:${12+R()*22}px;animation-duration:${5+R()*4}s;--x:${R()*120-60}px`;document.body.append(e);setTimeout(()=>e.remove(),9000)}
+let opened=0,T=0;
+$('#go').onclick=()=>{document.body.classList.add('open');opened=T||.01;for(let i=0;i<24;i++)setTimeout(()=>heart(),i*110);setInterval(()=>document.hidden||heart(),1400)};
+
+try{
+const V=THREE.Vector3,ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(ren.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.1,100);
+scene.add(new THREE.HemisphereLight(0xffd9e0,0x2a0614,.65));
+[[0xffe0b0,.75,4,6,6],[0xff5f8f,.6,-6,2,2],[0xffb347,.8,2,4,-6]].forEach(a=>{const l=new THREE.DirectionalLight(a[0],a[1]);l.position.set(a[2],a[3],a[4]);scene.add(l)});
+
+const mat=new THREE.MeshStandardMaterial({vertexColors:true,side:2,roughness:.62});
+const std=(c,r=.7,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,side:2});
+/* A petal (or leaf): a bent, cupped surface growing up from its base */
+function petal(base,edge,w,cup,curl,point){
+  const g=new THREE.PlaneGeometry(1,1,10,10),p=g.attributes.position,col=[],a=new THREE.Color(base),b=new THREE.Color(edge),c=new THREE.Color();
+  for(let i=0;i<p.count;i++){
+    const u=p.getX(i)*2,v=p.getY(i)+.5;
+    const half=point?Math.sin(Math.PI*v)*w*(1-v*.3):Math.pow(Math.sin(Math.PI*Math.min(v*.73+.02,1)),.6)*w;
+    const x=u*half,y=v*(1-(point?0:.13*u*u*v));
+    p.setXYZ(i,x,y,Math.sin(v*2.2)*.22-cup*x*x+curl*Math.pow(v,4)*(1+u*u)+Math.sin(u*7)*.015*v);
+    c.copy(a).lerp(b,Math.pow(v,1.6)*.85+u*u*.15);col.push(c.r,c.g,c.b);
+  }
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g;
+}
+const tones=[[0x3d0010,0xc4123c],[0xa8325c,0xffb6c8]];
+const geos=tones.map(t=>[0,1,2,3].map(l=>petal(t[0],t[1],.3+l*.09,1.5-l*.34,l*l*.035)));
+const bouquet=new THREE.Group(),roses=[],petals=[];scene.add(bouquet);
+function rose(tone){
+  const g=new THREE.Group();
+  for(let i=0;i<30;i++){
+    const k=i/29,arm=new THREE.Group(),m=new THREE.Mesh(geos[tone][Math.min(3,k*4|0)],mat);
+    arm.rotation.y=i*2.39996;m.position.z=.03+k*.2;m.position.y=-k*.12;
+    m.scale.setScalar(.55+k*.5);arm.add(m);g.add(arm);
+    petals.push({m,k,r:roses.length,end:-.1+Math.pow(k,1.7)*1.35});
+  }
+  const hip=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),std(0x1f4a2a));hip.position.y=-.14;g.add(hip);
+  return g;
+}
+const tie=new V(0,-1.55,0),green=std(0x254f2c),up=new V(0,1,0);
+const stem=(a,b,c,r=.04)=>bouquet.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a,b,c),16,r,6),green));
+const spots=[[0,0]];for(let i=0;i<5;i++)spots.push([.95,i*1.2566]);for(let i=0;i<9;i++)spots.push([1.72,i*.698+.3]);
+spots.forEach(([r,a],i)=>{
+  const pos=new V(Math.sin(a)*r,1.15-r*r*.3,Math.cos(a)*r),g=rose([0,0,1][i%3]);
+  const q=new THREE.Quaternion().setFromUnitVectors(up,new V(pos.x*.45,1,pos.z*.45+.15).normalize());
+  g.position.copy(pos);g.quaternion.copy(q);g.scale.setScalar(.62);bouquet.add(g);roses.push({g,q,i});
+  stem(pos.clone().add(new V(0,-.1,0)),new V(pos.x*.4,-.2,pos.z*.4),tie);
+  stem(tie,new V(pos.x*.05,-2,pos.z*.05),new V(pos.x*.22,-2.75,pos.z*.22));
+});
+const leaf=petal(0x0f3319,0x4f8a45,.27,.8,-.12,true);
+for(let i=0;i<18;i++){
+  const a=i*.349,m=new THREE.Mesh(leaf,mat),r=1.45+(i%3)*.18;
+  m.position.set(Math.sin(a)*r,-.05+(i%2)*.25,Math.cos(a)*r);
+  m.rotation.order='YXZ';m.rotation.set(.9+R()*.4,a,R()*.4-.2);m.scale.setScalar(.95);bouquet.add(m);
+}
+const bud=new THREE.SphereGeometry(.035,6,5),white=std(0xfff1e4);white.emissive.set(0x554038);
+for(let i=0;i<170;i++){
+  const a=R()*6.28,r=.4+R()*1.7,m=new THREE.Mesh(bud,white);
+  m.position.set(Math.sin(a)*r,1.3-r*r*.3+R()*.35,Math.cos(a)*r);bouquet.add(m);
+}
+/* Wrapping paper: open cones with a ruffled, dipped front edge */
+function wrap(top,h,color,opacity,turn){
+  const g=new THREE.CylinderGeometry(top,.34,h,96,14,true),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),y=p.getY(i),k=y/h+.5,a=Math.atan2(x,z),s=1+Math.sin(a*11+turn)*.06*k+Math.sin(a*5+turn)*.07*k*k;
+    p.setXYZ(i,x*s,y+k*k*(Math.sin(a*6+turn)*.24-Math.max(0,Math.cos(a))*.6),z*s);
+  }
+  g.computeVertexNormals();const m=std(color,.8);m.transparent=opacity<1;m.opacity=opacity;
+  const w=new THREE.Mesh(g,m);w.position.y=-2.2+h/2;bouquet.add(w);
+}
+wrap(1.75,2.25,0xfff0e6,.92,0);wrap(2.02,2.05,0xd9808f,1,1.4);
+const satin=std(0xd9ab5c,.3,.55),part=(geo,x,y,z,rz=0,sx=1,sy=1)=>{const m=new THREE.Mesh(geo,satin);m.position.set(x,y,z);m.rotation.z=rz;m.scale.set(sx,sy,1);bouquet.add(m);return m};
+part(new THREE.TorusGeometry(.56,.075,10,48),0,-1.6,0).rotation.x=Math.PI/2;
+for(const s of[-1,1]){
+  part(new THREE.TorusGeometry(.28,.065,10,36),s*.3,-1.53,.66,s*.35,1.2,.65);
+  part(new THREE.BoxGeometry(.13,.95,.03),s*.22,-2.05,.7,s*.32);
+}
+part(new THREE.SphereGeometry(.11,16,12),0,-1.6,.7);
+
+const cv=document.createElement('canvas');cv.width=cv.height=64;
+const cx=cv.getContext('2d'),gr=cx.createRadialGradient(32,32,0,32,32,32);
+gr.addColorStop(0,'#fff');gr.addColorStop(.2,'#ffd9a0cc');gr.addColorStop(1,'#ffd9a000');cx.fillStyle=gr;cx.fillRect(0,0,64,64);
+const dust=new THREE.BufferGeometry(),dp=[];for(let i=0;i<350;i++)dp.push(R()*18-9,R()*12-6,R()*14-8);
+dust.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));
+const glow=new THREE.Points(dust,new THREE.PointsMaterial({map:new THREE.CanvasTexture(cv),size:.17,transparent:true,depthWrite:false,blending:2}));scene.add(glow);
+const fall=[];for(let i=0;i<70;i++){
+  const m=new THREE.Mesh(geos[i%2][2],mat);m.position.set(R()*14-7,R()*12-6,R()*10-6);m.scale.setScalar(.12+R()*.13);
+  m.userData={s:.25+R()*.45,o:R()*6};scene.add(m);fall.push(m);
+}
+let yaw=0,pitch=.3,zoom=1,dist=14,idle=0,pinch=0,moved=0;const pts=new Map(),el=ren.domElement;
+const gap=()=>{const[a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(pts.size==2)pinch=gap()};
+el.onpointermove=e=>{
+  const p=pts.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);idle=0;
+  if(pts.size==2){const d=gap();zoom=Math.min(1.5,Math.max(.55,zoom*pinch/d));pinch=d}
+  else{yaw-=dx*.008;pitch=Math.min(1.3,Math.max(-.25,pitch+dy*.006))}
+};
+el.onpointerup=e=>{pts.delete(e.pointerId);if(moved<6&&opened)for(let i=0;i<6;i++)heart(e.clientX+R()*60-30)};
+el.onpointercancel=e=>pts.delete(e.pointerId);
+el.onwheel=e=>zoom=Math.min(1.5,Math.max(.55,zoom+e.deltaY*.001));
+function size(){
+  const W=innerWidth,H=innerHeight,n=$('#note').offsetHeight-30,free=Math.max(H-n,H*.4);
+  ren.setSize(W,H);cam.aspect=W/H;cam.setViewOffset(W,H,0,(H-free)/2,W,H);
+  dist=Math.max(5.6*H/(.63*free),4.7*H/(.63*W));
+}
+addEventListener('resize',size);size();document.fonts.ready.then(size);
+
+const clock=new THREE.Clock(),ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+ren.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05);T+=dt;idle+=dt;
+  const o=opened?T-opened:0,i=ease(o/5);
+  bouquet.visible=!!opened;
+  bouquet.scale.setScalar(.35+.65*ease(o/2.2));
+  petals.forEach(p=>p.m.rotation.x=.02+(p.end-.02)*ease((o-.6-p.r*.13-(1-p.k)*1.1)/2.6));
+  if(!calm){
+    roses.forEach(r=>{r.g.quaternion.copy(r.q);r.g.rotateZ(Math.sin(T*.9+r.i)*.035);r.g.rotateX(Math.cos(T*.7+r.i)*.03)});
+    fall.forEach(m=>{const u=m.userData;m.position.y-=u.s*dt;m.position.x+=Math.sin(T+u.o)*dt*.3;m.rotation.set(T*u.s+u.o,T*.5,u.o+Math.sin(T+u.o));if(m.position.y<-6)m.position.y=6});
+    glow.rotation.y=T*.015;glow.position.y=Math.sin(T*.3)*.25;
+  }
+  const drift=calm||idle<3?0:Math.sin(T*.22)*.35;
+  const a=yaw+drift+(1-i)*2.4,b=pitch+(1-i)*.55,d=dist*zoom*(1.45-.45*i);
+  cam.position.lerp(new V(Math.sin(a)*Math.cos(b)*d,Math.sin(b)*d-.3,Math.cos(a)*Math.cos(b)*d),opened?.12:1);
+  cam.lookAt(0,-.3,0);ren.render(scene,cam);
+});
+}catch(e){$('#note small').textContent='The 3D bouquet couldn’t load on this device. Try reopening in an up-to-date browser.'}
+</script>
+</body>
+</html>
